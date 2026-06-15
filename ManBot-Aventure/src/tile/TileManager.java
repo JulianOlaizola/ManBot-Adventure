@@ -1,0 +1,224 @@
+package tile;
+
+import java.awt.Color;
+import java.awt.Graphics2D;
+import java.awt.image.BufferedImage;
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+
+import javax.imageio.ImageIO;
+
+import main.GamePanel;
+import main.UtilityTool;
+
+public class TileManager {
+	
+	
+	GamePanel gp;
+	public Tile[] tile;
+	public int mapTileNum[][][];
+	boolean drawPath = false; //dibujar patron de seguimiento
+	
+	public int realMaxCol[];
+	public int realMaxRow[];
+	
+	public class Tile {
+        public BufferedImage image;
+        public boolean collision = false;
+        public String imageName;
+    }
+	
+	
+		public TileManager (GamePanel gp) {
+			
+			this.gp = gp;
+			
+			realMaxCol = new int[gp.maxMap];
+            realMaxRow = new int[gp.maxMap];
+			
+			tile = new Tile[50];
+			mapTileNum = new int[gp.maxMap][gp.maxWorldCol][gp.maxWorldRow];
+			
+			getTileImage();
+			loadMap("/maps/map04.txt", 0);
+			loadMap("/maps/gungeonCastleNumeros.txt", 1);
+			loadMap("/maps/dungeonEspadaNumeros.txt", 2);
+			loadMap("/maps/dungeonExtra.txt", 3);
+		}
+
+		public void getTileImage() {
+			
+				//identificador de cada bloque
+				// setup("numero con el cual se identifica", "nombre", collision)
+			
+				setup(0, "pasto", false);
+				setup(1, "arbol", true);
+				setup(2, "agua", true);
+				setup(3, "camino", false);
+			//-------------------------------------------
+				setup(4, "arena", false);
+				setup(5, "paredC", true);
+				setup(6, "cueva", true);
+				setup(7, "tronco", true);
+			//------------------------------------------
+				setup(9, "arenaAguaAbajo", true);
+				setup(14, "arenaAguaArriba", true);
+				setup(12, "arenaAguaIzquierda", true);
+				setup(11, "arenaAguaDerecha", true);
+			//	-------------------------------------
+				setup(8, "arenaAguaAbajoDerecha", false);
+				setup(10, "arenaAguaAbajoIzquierda", false);
+				setup(15, "arenaAguaArribaIzquierda", false);
+				setup(13, "arenaAguaArribaDerecha", false);
+			//	---------------------------------------
+				setup(17, "aguaArenaAbajo", true);
+				setup(22, "aguaArenaArriba", true);
+				setup(19, "aguaArenaIzquierda", true);
+				setup(20, "aguaArenaDerecha", true);
+			//-----------------------------------------------
+				setup(16, "aguaArenaAbajoDerecha", true);
+				setup(18, "aguaArenaAbajoIzquierda", true);
+				setup(23, "aguaArenaArribaIzquierda", true);
+				setup(21, "aguaArenaArribaDerecha", true); 
+			//-----------------------------------------------	
+				setup(24, "cuevaInterior", true);
+				setup(25, "pisoCasa", false);
+				setup(26, "entradaCueva", false);
+				setup(27, "entradaCuevaEspada", false);
+			//-----------------------------------------------	
+				setup(28, "entradaCuevaExtra", false);
+				setup(29, "negro", true);
+				setup(30, "manzanas", true);
+				setup(31, "cuevaInterior", true);
+			//-----------------------------------------------	
+				setup(32, "floresamarillas", false);
+				setup(33, "floresazules", false);
+				setup(34, "floresrojas", false);
+
+
+		}
+		public void setup(int index, String imageName, boolean collision) {
+			
+			UtilityTool uTool = new UtilityTool();
+			
+			try {
+				tile[index] = new Tile();
+				tile[index].image = ImageIO.read(getClass().getResourceAsStream("/tiles/" + imageName + ".png"));
+				tile[index].image = uTool.scaledImage(tile[index].image, gp.tileSize, gp.tileSize);
+				tile[index].collision = collision;
+				tile[index].imageName = imageName;
+				
+			}catch(IOException e) {
+				e.printStackTrace();
+			}
+			
+		}
+		
+		
+		public void loadMap (String filePath, int map) {
+			
+		    try {
+		        InputStream is = getClass().getResourceAsStream(filePath);
+		        BufferedReader br = new BufferedReader(new InputStreamReader(is));
+		        
+		        int col = 0;
+		        int row = 0;
+		        
+		        int tempMaxCol = 0; 
+		        int tempMaxRow = 0;
+		        
+		        while(col < gp.maxWorldCol && row < gp.maxWorldRow) {
+		            
+		            String line = br.readLine();
+		       
+		            if (line == null) {
+		                break; 
+		            }
+		            
+		            String numbers[] = line.split(" ");
+		            
+		            int currentRowLength = 0;
+		            
+		            while(col < gp.maxWorldCol){
+		            	
+		            	if (col >= numbers.length) { 
+		                    break; 
+		                }
+		                
+		                int num = Integer.parseInt(numbers[col]); 
+		                
+		                mapTileNum[map][col][row] = num;
+		                col++;
+                        currentRowLength++;
+		            }
+		            
+                    if (currentRowLength > tempMaxCol) {
+                        tempMaxCol = currentRowLength;
+                    }
+		            
+		            if(col == gp.maxWorldCol || col == numbers.length) {
+		                col = 0;
+		                row++;
+                        tempMaxRow = row; 
+		            }
+		        }
+		        br.close();
+		        
+                realMaxCol[map] = tempMaxCol;
+                realMaxRow[map] = tempMaxRow;
+		        
+		    }catch(Exception e) {
+		        e.printStackTrace();
+		    }
+		}
+		
+		public void draw(Graphics2D g2) {
+			
+			int worldCol = 0;
+			int worldRow = 0;
+			
+			while(worldCol < gp.maxWorldCol && worldRow < gp.maxWorldRow) {
+				
+				int tileNum = mapTileNum[gp.currentMap][worldCol][worldRow];
+				
+				
+				// CAMARA
+				int worldX = worldCol * gp.tileSize;
+				int worldY = worldRow * gp.tileSize;
+				int screenX = worldX - gp.player.worldX + gp.player.screenX;
+				int screenY = worldY - gp.player.worldY + gp.player.screenY;
+				
+				//RENDERIZADO DE CAMARA (EN CRIOLLO, QUE ANDE MEJOR SIN TENER QUE DIBUJAR LO INNECESARIO)
+				if(worldX + gp.tileSize > gp.player.worldX - gp.player.screenX &&
+					worldX - gp.tileSize < gp.player.worldX + gp.player.screenX &&
+					worldY + gp.tileSize > gp.player.worldY - gp.player.screenY &&
+					worldY - gp.tileSize < gp.player.worldY + gp.player.screenY) {
+					
+					g2.drawImage(tile[tileNum].image, screenX, screenY, gp.tileSize, gp.tileSize, null);
+				}
+					
+				
+				worldCol++;
+				
+				if(worldCol == gp.maxWorldCol) {
+					worldCol = 0;
+					worldRow++;
+				}
+			}	
+			if (drawPath == true) {
+	            g2.setColor(new Color(255, 0, 0, 70));
+	            
+	            for (int i = 0; i < gp.pFinder.pathList.size(); i++) {
+	                
+	                int worldX = gp.pFinder.pathList.get(i).col * gp.tileSize;
+	                int worldY = gp.pFinder.pathList.get(i).row * gp.tileSize;
+	                int screenX = worldX - gp.player.worldX + gp.player.screenX;
+	                int screenY = worldY - gp.player.worldY + gp.player.screenY;
+	                
+	                g2.fillRect(screenX, screenY, gp.tileSize, gp.tileSize);
+	            }
+	        }
+	    }
+	}
